@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Country Casserole</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 440px; margin: 20px auto; padding: 16px; background: #111827; color: #f3f4f6; }
+h1 { text-align: center; color: #f59e0b; margin: 0 0 4px; }
+#date { text-align: center; color: #9ca3af; margin-bottom: 12px; font-size: 0.9em; }
+#levels { display: flex; gap: 6px; justify-content: center; margin-bottom: 12px; }
+#levels button { padding: 6px 14px; border-radius: 999px; border: none; background: #374151; color: white; cursor: pointer; }
+#levels button.on { background: #f59e0b; color: #111827; font-weight: 600; }
+.photo-wrap { border-radius: 16px; overflow: hidden; margin-bottom: 8px; background: #1f2937; }
+.photo-wrap img { width: 100%; height: 200px; object-fit: cover; display: block; }
+#dishname { text-align: center; font-weight: 700; color: #f59e0b; min-height: 1.4em; margin-bottom: 8px; font-size: 1.1em; }
+.clue { background: #1f2937; padding: 12px 14px; margin: 6px 0; border-radius: 10px; font-size: 0.95em; }
+#row { display: flex; gap: 8px; margin: 14px 0; position: relative; }
+input { flex: 1; padding: 11px; border-radius: 10px; border: none; font-size: 1em; }
+button.act { padding: 11px 16px; background: #f59e0b; color: #111827; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; }
+button.act:disabled { background: #4b5563; color: #9ca3af; }
+#msg { text-align: center; min-height: 1.4em; font-weight: 600; margin: 6px 0; }
+#msg.good { color: #22c55e; font-size: 1.2em; }
+.guess { padding: 7px 12px; margin: 3px 0; background: #1f2937; border-radius: 8px; }
+.guess.bad { border-left: 3px solid #ef4444; }
+.guess.good { border-left: 3px solid #22c55e; }
+.hint { font-size: 0.85em; color: #fbbf24; margin-top: 2px; }
+.counter { text-align: center; color: #9ca3af; font-size: 0.85em; margin-bottom: 4px; }
+#drop { position: absolute; top: 100%; left: 0; right: 100px; background: #1f2937; border-radius: 10px; max-height: 200px; overflow: auto; display: none; z-index: 10; border: 1px solid #374151; }
+.opt { padding: 9px 12px; cursor: pointer; }
+.opt:hover { background: #374151; }
+</style>
+</head>
+<body>
+<h1>Country Casserole</h1>
+<div id="date"></div>
+<div id="levels">
+  <button id="b-easy" onclick="setL('easy')">Easy</button>
+  <button id="b-medium" onclick="setL('medium')">Medium</button>
+  <button id="b-hard" onclick="setL('hard')">Hard</button>
+</div>
+<div class="photo-wrap"><img id="photo" alt=""></div>
+<div id="dishname"></div>
+<div id="clues"></div>
+<div class="counter" id="counter">Guesses: 0 / 6</div>
+<div id="row">
+  <input id="g" placeholder="Type country..." autocomplete="off">
+  <button class="act" id="gb" onclick="guess()">Guess</button>
+  <button class="act" id="nb" onclick="next()">Next Clue</button>
+  <div id="drop"></div>
+</div>
+<div id="msg"></div>
+<div id="gs"></div>
+
+<script>
+function seed(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
+
+const countries = ["Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria","Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan","Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi","Cabo Verde","Cambodia","Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo","Costa Rica","Croatia","Cuba","Cyprus","Czech Republic","Denmark","Djibouti","Dominica","Dominican Republic","DR Congo","Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia","Eswatini","Ethiopia","Fiji","Finland","France","Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada","Guatemala","Guinea","Guinea-Bissau","Guyana","Haiti","Honduras","Hungary","Iceland","India","Indonesia","Iran","Iraq","Ireland","Israel","Italy","Jamaica","Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kuwait","Kyrgyzstan","Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg","Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico","Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar","Namibia","Nauru","Nepal","Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway","Oman","Pakistan","Palau","Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal","Qatar","Romania","Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino","Sao Tome and Principe","Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia","Solomon Islands","Somalia","South Africa","South Korea","South Sudan","Spain","Sri Lanka","Sudan","Suriname","Sweden","Switzerland","Syria","Taiwan","Tajikistan","Tanzania","Thailand","Timor-Leste","Togo","Tonga","Trinidad and Tobago","Tunisia","Turkey","Turkmenistan","Tuvalu","Uganda","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan","Vanuatu","Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe"];
+
+const geo = {
+  "Japan":{lat:36.2,lon:138.3},"Mexico":{lat:23.6,lon:-102.5},"India":{lat:20.6,lon:79.0},
+  "Morocco":{lat:31.8,lon:-7.1},"Thailand":{lat:15.9,lon:100.9},"Italy":{lat:41.9,lon:12.6},
+  "Peru":{lat:-9.2,lon:-75.0},"Ethiopia":{lat:9.1,lon:40.5},"Lebanon":{lat:33.9,lon:35.9},
+  "Nigeria":{lat:9.1,lon:8.7},"Philippines":{lat:12.9,lon:121.8},"Georgia":{lat:42.3,lon:43.4},
+  "Indonesia":{lat:-0.8,lon:113.9},"Iran":{lat:32.4,lon:53.7},"Senegal":{lat:14.5,lon:-14.5},
+  "Uzbekistan":{lat:41.4,lon:64.6},"Bolivia":{lat:-16.3,lon:-63.6},"Armenia":{lat:40.1,lon:45.0},
+  "United States":{lat:37.1,lon:-95.7},"China":{lat:35.9,lon:104.2},"Brazil":{lat:-14.2,lon:-51.9},
+  "France":{lat:46.2,lon:2.2},"Germany":{lat:51.2,lon:10.5},"United Kingdom":{lat:55.4,lon:-3.4},
+  "Spain":{lat:40.4,lon:-3.7},"Canada":{lat:56.1,lon:-106.3},"Australia":{lat:-25.3,lon:133.8},
+  "South Korea":{lat:35.9,lon:127.8},"Argentina":{lat:-38.4,lon:-63.6},"Egypt":{lat:26.8,lon:30.8},
+  "Turkey":{lat:39.0,lon:35.2},"Vietnam":{lat:14.1,lon:108.3},"Poland":{lat:51.9,lon:19.1},
+  "Saudi Arabia":{lat:23.9,lon:45.1},"Malaysia":{lat:4.2,lon:101.9},"Ukraine":{lat:48.4,lon:31.2},
+  "Afghanistan":{lat:33.9,lon:67.7},"Albania":{lat:41.2,lon:20.2},"Algeria":{lat:28.0,lon:1.7},
+  "Austria":{lat:47.5,lon:14.6},"Bangladesh":{lat:23.7,lon:90.4},"Belgium":{lat:50.5,lon:4.5},
+  "Chile":{lat:-35.7,lon:-71.5},"Colombia":{lat:4.6,lon:-74.3},"Czech Republic":{lat:49.8,lon:15.5},
+  "Denmark":{lat:56.3,lon:9.5},"Finland":{lat:61.9,lon:25.7},"Greece":{lat:39.1,lon:21.8},
+  "Hungary":{lat:47.2,lon:19.5},"Iraq":{lat:33.2,lon:43.7},"Ireland":{lat:53.1,lon:-7.7},
+  "Israel":{lat:31.0,lon:34.9},"Kazakhstan":{lat:48.0,lon:68.0},"Kenya":{lat:0.0,lon:37.9},
+  "Netherlands":{lat:52.1,lon:5.3},"New Zealand":{lat:-40.9,lon:174.9},"Norway":{lat:60.5,lon:8.5},
+  "Pakistan":{lat:30.4,lon:69.3},"Portugal":{lat:39.4,lon:-8.2},"Romania":{lat:45.9,lon:24.9},
+  "Russia":{lat:61.5,lon:105.3},"South Africa":{lat:-30.6,lon:22.9},"Sweden":{lat:60.1,lon:18.6},
+  "Switzerland":{lat:46.8,lon:8.2},"Syria":{lat:34.8,lon:39.0},"Taiwan":{lat:23.7,lon:121.0}
+};
+
+function haversine(lat1,lon1,lat2,lon2){
+  const R=6371;
+  const dLat=(lat2-lat1)*Math.PI/180;
+  const dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+}
+function direction(lat1,lon1,lat2,lon2){
+  const angle = Math.atan2(lon2 - lon1, lat2 - lat1) * 180 / Math.PI;
+  return ["N","NE","E","SE","S","SW","W","NW"][Math.round(((angle + 360) % 360) / 45) % 8];
+}
+
+const pools = {
+  easy: [
+    {c:"Japan",dish:"Okonomiyaki",img:"https://images.unsplash.com/photo-1553621042-f6e147245754?w=600&q=80",cl:["Cabbage is the main vegetable.","Often topped with mayonnaise and a thick brown sauce.","Pork or seafood can be mixed in.","Batter binds everything together.","Bonito flakes are a common finish.","Green onion is frequently included."]},
+    {c:"Mexico",dish:"Mole Poblano",img:"https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=600&q=80",cl:["Dried chiles form the base.","Chocolate is one of many ingredients.","Nuts and seeds are ground in.","Multiple spices are toasted.","Chicken or turkey is traditional.","The sauce contains over a dozen components."]},
+    {c:"India",dish:"Biryani",img:"https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&q=80",cl:["Basmati rice is layered with meat.","Whole spices like cardamom and clove are used.","Saffron or turmeric colors the rice.","Yogurt often marinates the meat.","Fried onions are common.","Mint or cilantro can be added."]},
+    {c:"Morocco",dish:"Tagine",img:"https://images.unsplash.com/photo-1541518763669-27fef9b48700?w=600&q=80",cl:["Preserved lemons are a signature ingredient.","Olives frequently appear.","Slow-cooked with meat or vegetables.","Warm spices like cinnamon and ginger.","The conical pot shares its name.","Apricots or other dried fruit can be included."]},
+    {c:"Thailand",dish:"Tom Yum",img:"https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=600&q=80",cl:["Lemongrass is essential.","Kaffir lime leaves add aroma.","Galangal is used instead of regular ginger.","Fish sauce provides saltiness.","Chili gives heat.","Shrimp or mushrooms are common."]},
+    {c:"Italy",dish:"Ossobuco",img:"https://images.unsplash.com/photo-1600891964092-4316c288032e?w=600&q=80",cl:["Veal shank with the bone.","Marrow is a key part.","Often finished with lemon zest and parsley.","White wine is used in braising.","Anchovy can appear in the sauce.","Served with saffron risotto traditionally."]}
+  ],
+  medium: [
+    {c:"Peru",dish:"Ceviche",img:"https://images.unsplash.com/photo-1535399831218-d5bd36d1a6b3?w=600&q=80",cl:["Raw fish cured in lime juice.","Red onion is thinly sliced.","AjÃ chili provides heat.","Cilantro is common.","Sweet potato is a traditional side.","The curing liquid is called leche de tigre."]},
+    {c:"Ethiopia",dish:"Doro Wat",img:"https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=600&q=80",cl:["Chicken is the protein.","Berbere spice blend is central.","Niter kibbeh (spiced butter) is used.","Hard-boiled eggs are included.","Onion is cooked down for a long time.","Eaten with injera."]},
+    {c:"Lebanon",dish:"Kibbeh",img:"https://images.unsplash.com/photo-1529042410759-befb1204b468?w=600&q=80",cl:["Bulgur wheat is a main component.","Minced lamb or beef.","Pine nuts are often in the filling.","Onion and spices flavor it.","Can be served raw or cooked.","Cinnamon and allspice are common."]},
+    {c:"Nigeria",dish:"Jollof Rice",img:"https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?w=600&q=80",cl:["Long-grain rice.","Tomato and pepper base.","Onion and garlic.","Scotch bonnet or similar chili.","Stock or broth for cooking.","Sometimes smoked paprika or crayfish."]},
+    {c:"Philippines",dish:"Sisig",img:"https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80",cl:["Pork face, ears, and belly.","Calamansi juice.","Chili or labuyo.","Onion.","Often finished with an egg.","Liver can be included."]},
+    {c:"Georgia",dish:"Khachapuri",img:"https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=600&q=80",cl:["Cheese is the main filling.","Egg is cracked into one style.","Butter is added at the end.","Yeast dough.","Sulguni or similar cheese.","The shape can be boat-like."]}
+  ],
+  hard: [
+    {c:"Indonesia",dish:"Rendang",img:"https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=600&q=80",cl:["Beef cooked in coconut milk.","Galangal, lemongrass, and turmeric.","Chili and garlic.","Cooked until almost dry.","Kerisik (toasted coconut) is traditional.","The oil separates during cooking."]},
+    {c:"Iran",dish:"Tahdig",img:"https://images.unsplash.com/photo-1596797038530-2c107229654b?w=600&q=80",cl:["Crispy rice from the bottom of the pot.","Saffron often colors the rice above.","Yogurt or egg can help the crust.","Potato or bread versions exist.","Butter or oil is used for crisping.","The rice is usually basmati."]},
+    {c:"Senegal",dish:"Thieboudienne",img:"https://images.unsplash.com/photo-1516684669134-de6f7c473a8a?w=600&q=80",cl:["Broken rice.","Fish stuffed with herbs.","Tomato sauce base.","Vegetables like cabbage and carrot.","Parsley and garlic in the stuffing.","Chili and tamarind can appear."]},
+    {c:"Uzbekistan",dish:"Plov",img:"https://images.unsplash.com/photo-1633945274405-b6c8069047b0?w=600&q=80",cl:["Rice with lamb or beef.","Yellow carrots are essential.","Onion.","Cumin is the key spice.","Garlic heads are often left whole.","Chickpeas can be added."]},
+    {c:"Bolivia",dish:"SalteÃ±as",img:"https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&q=80",cl:["Pastry filled with meat and potato.","A slightly sweet dough.","Peas and egg can be inside.","The filling is juicy.","Raisins sometimes appear.","Spices include cumin and ajÃ."]},
+    {c:"Armenia",dish:"Khorovats",img:"https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&q=80",cl:["Large pieces of pork or lamb.","Onion and herbs in the marinade.","Grilled vegetables alongside.","Simple salt and pepper base.","Pomegranate or sumac can finish it.","Cooked over open fire."]}
+  ]
+};
+
+let cur="easy", sts={};
+const input=document.getElementById("g");
+const drop=document.getElementById("drop");
+
+function getP(l){
+  const arr=pools[l];
+  return arr[(seed()+(l==="medium"?2:l==="hard"?5:0))%arr.length];
+}
+function fresh(l){return{p:getP(l),ci:0,done:false,gs:[],msg:"Where does this come from?",revealed:false};}
+
+function setL(l){
+  if(!sts[l])sts[l]=fresh(l);
+  cur=l;
+  document.querySelectorAll("#levels button").forEach(b=>b.classList.remove("on"));
+  document.getElementById("b-"+l).classList.add("on");
+  draw();
+}
+function s(){return sts[cur];}
+
+function draw(){
+  const x=s();
+  document.getElementById("photo").src=x.p.img;
+  document.getElementById("dishname").textContent=x.revealed?x.p.dish:"";
+  const cd=document.getElementById("clues"); cd.innerHTML="";
+  x.p.cl.slice(0,x.ci+1).forEach(c=>{
+    const d=document.createElement("div"); d.className="clue"; d.textContent=c; cd.appendChild(d);
+  });
+  document.getElementById("counter").textContent=`Guesses: ${x.gs.length} / 6`;
+  const gd=document.getElementById("gs"); gd.innerHTML="";
+  x.gs.forEach(g=>{
+    const d=document.createElement("div");
+    d.className="guess "+(g.ok?"good":"bad");
+    d.innerHTML = g.t + (g.hint ? `<div class="hint">${g.hint}</div>` : "");
+    gd.appendChild(d);
+  });
+  const m=document.getElementById("msg");
+  m.className=x.done&&x.gs.some(g=>g.ok)?"good":"";
+  m.textContent=x.msg;
+  const out=x.done||x.gs.length>=6;
+  document.getElementById("gb").disabled=out;
+  document.getElementById("nb").disabled=out||x.ci>=x.p.cl.length-1;
+  input.disabled=out;
+}
+
+function next(){
+  const x=s(); if(x.done||x.gs.length>=6)return;
+  x.gs.push({t:"(Next Clue)",ok:false,hint:""});
+  if(x.ci<x.p.cl.length-1)x.ci++;
+  if(x.gs.length>=2)x.revealed=true;
+  x.msg="Next clue.";
+  if(x.gs.length>=6){x.done=true;x.msg=`It was ${x.p.c}.`;}
+  draw();
+}
+
+function guess(){
+  const x=s(); if(x.done||x.gs.length>=6)return;
+  const v=input.value.trim(); if(!v)return;
+  const match=countries.find(c=>c.toLowerCase()===v.toLowerCase());
+  if(!match){document.getElementById("msg").textContent="Select a valid country.";return;}
+
+  const ok = match === x.p.c;
+  let hint = "";
+
+  if (!ok && geo[match] && geo[x.p.c]) {
+    const km = haversine(geo[match].lat, geo[match].lon, geo[x.p.c].lat, geo[x.p.c].lon);
+    const dir = direction(geo[match].lat, geo[match].lon, geo[x.p.c].lat, geo[x.p.c].lon);
+    hint = km.toLocaleString() + " km " + dir;
+  }
+
+  x.gs.push({ t: match, ok: ok, hint: hint });
+  input.value = "";
+  drop.style.display = "none";
+
+  if (x.gs.length >= 2) x.revealed = true;
+
+  if (ok) {
+    x.done = true;
+    x.msg = "Correct â€” " + x.p.c + ".";
+  } else {
+    if (x.ci < x.p.cl.length - 1) x.ci++;
+    x.msg = x.gs.length >= 6 ? "It was " + x.p.c + "." : "Not quite.";
+    if (x.gs.length >= 6) x.done = true;
+  }
+  draw();
+}
+
+input.addEventListener("input",()=>{
+  const v=input.value.trim().toLowerCase();
+  drop.innerHTML="";
+  if(!v){drop.style.display="none";return;}
+  const matches=countries.filter(c=>c.toLowerCase().includes(v)).slice(0,8);
+  if(!matches.length){drop.style.display="none";return;}
+  matches.forEach(c=>{
+    const d=document.createElement("div");
+    d.className="opt"; d.textContent=c;
+    d.onmousedown=e=>{e.preventDefault();input.value=c;drop.style.display="none";};
+    drop.appendChild(d);
+  });
+  drop.style.display="block";
+});
+input.addEventListener("keydown",e=>{if(e.key==="Enter")guess();});
+document.addEventListener("click",e=>{if(!e.target.closest("#row"))drop.style.display="none";});
+
+document.getElementById("date").textContent=new Date().toLocaleDateString();
+setL("easy");
+</script>
+</body>
+</html>
